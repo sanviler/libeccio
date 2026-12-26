@@ -896,7 +896,7 @@ const Infil={
 const RW=128;
 const Drive={
   start(opt,cb){
-    Object.assign(this,{cb,opt,t:0,over:0,end:null,sus:0,lost:0,lights:true,parts:[],skid:[],msg:[],shake:0,hp:100,free:0,oil:[],oilN:3,hits:0,T:null,safe:null,d:300});
+    Object.assign(this,{cb,opt,t:0,over:0,end:null,sus:0,lost:0,lights:true,parts:[],skid:[],msg:[],shake:0,hp:100,free:0,oil:[],oilN:3,hits:0,steered:false,stuck:0,rev:0,T:null,safe:null,d:300});
     const r=this.r=new RNG(opt.seed),xs=[0],ys=[0];for(let i=0;i<10;i++)xs.push(xs[i]+r.int(400,640));for(let i=0;i<8;i++)ys.push(ys[i]+r.int(380,560));this.xs=xs;this.ys=ys;
     const hue=CITIES[opt.city].hue;this.bl=[];this.trees=[];this.lamps=[];this.water=[];
     for(let i=0;i<xs.length-1;i++)for(let j=0;j<ys.length-1;j++){const x=xs[i]+RW/2,y=ys[j]+RW/2,w=xs[i+1]-xs[i]-RW,h=ys[j+1]-ys[j]-RW,q=r.next();
@@ -930,9 +930,21 @@ const Drive={
     let h=0;const lim=[-RW/2+14,this.xs[this.xs.length-1]+RW/2-14,-RW/2+14,this.ys[this.ys.length-1]+RW/2-14];
     const nx=o.x+o.vx*dt;if(this.hitB(nx,o.y,14)||nx<lim[0]||nx>lim[1]){h=Math.abs(o.vx);o.vx*=-.35;o.vy*=.8;}else o.x=nx;const ny=o.y+o.vy*dt;if(this.hitB(o.x,ny,14)||ny<lim[2]||ny>lim[3]){h=Math.max(h,Math.abs(o.vy));o.vy*=-.35;o.vx*=.8;}else o.y=ny;return h;},
   finish(e){if(this.over)return;this.over=.001;this.end=e;sfx(e==='ok'?'good':'bad');Audio_.music('off');Audio_.stopLoops();},
+  /* comandi: tastiera classica, oppure leva a dito che indica la direzione sullo schermo (quanto la spingi = quanto corri) */
+  drive(dt,max){
+    const I=Input,P=this.P,gas=I.k('KeyW','ArrowUp'),brk=I.k('KeyS','ArrowDown');
+    if(!TOUCH||I.am<.16){this.stuck=this.rev=0;return[(gas?1:0)-(brk?1:0),(I.k('KeyD','ArrowRight')?1:0)-(I.k('KeyA','ArrowLeft')?1:0)];}
+    this.steered=true;const e=angDiff(P.a,Math.atan2(I.ay,I.ax)),back=P.sp<0?-1:1,st=clamp(e*2.8,-1.35,1.35)*back;
+    if(brk)return[-1,st];
+    /* muso contro un muro: retromarcia breve, girando verso la direzione chiesta */
+    if(this.rev>0){this.rev-=dt;return[-1,st];}
+    this.stuck=Math.abs(P.sp)<30?(this.stuck||0)+dt:0;if(this.stuck>.45){this.stuck=0;this.rev=.75;}
+    let want=gas?max:max*clamp((I.am-.1)/.8,.2,1);if(Math.abs(e)>.6)want=Math.min(want,Math.abs(e)>1.1?95:180);
+    return[P.sp<want?1:P.sp>want+45?-1:0,st];
+  },
   update(dt){
     const P=this.P,I=Input;this.t+=dt;if(this.over){this.over+=dt;P.vx*=.95;P.vy*=.95;if(this.over>1.6&&this.cb){const cb=this.cb;this.cb=null;Audio_.stopLoops();cb({ok:this.end==='ok',end:this.end,sus:this.sus,hp:this.hp});}return;}
-    const v=1+G.sk.volante*.045,thr=(I.k('KeyW','ArrowUp')?1:0)-(I.k('KeyS','ArrowDown')?1:0),st=TOUCH?clamp(I.ax*1.25,-1,1):(I.k('KeyD','ArrowRight')?1:0)-(I.k('KeyA','ArrowLeft')?1:0);
+    const v=1+G.sk.volante*.045,[thr,st]=this.drive(dt,372*v);if(TOUCH&&!this.steered&&this.t>4&&!this.msg.length)this.say('Spingi la leva dove vuoi andare: l’auto parte da sola.',2);
     if(I.hit('KeyF')){this.lights=!this.lights;sfx('switch');}
     const h=this.phys(P,thr,st,I.k('Space'),dt,372*v,5+G.sk.volante*.7);this.shake=Math.max(0,this.shake-dt);
     if(h>90){sfx('crash',clamp(h/300,.2,1));this.shake=.25;this.hits++;for(let i=0;i<8;i++)this.parts.push({x:P.x,y:P.y,vx:(Math.random()-.5)*260,vy:(Math.random()-.5)*260,t:.4});if(this.opt.mode==='pedina')this.sus+=h/2600;else this.hp-=h/22;}
@@ -1094,7 +1106,7 @@ function render(){STAGE.dataset.scr=S.mission?'missione':S.scr;UI.scrollTop=0;ST
 
 /* ---- titolo ---- */
 function scrTitle(){Audio_.music('menu');const a=Store.get('auto');
-  UI.innerHTML=`<div id="logo"><h1>Libeccio</h1><p>Una rete da smontare, dodici porti, nessun testimone che parli per primo.</p></div>
+  UI.innerHTML=`<div id="logo"><h1>Libeccio</h1><p>Una rete da smontare, dodici porti, nessun testimone che parli per primo.</p></div><small style="position:absolute;right:16px;top:12px;color:var(--mute)">Versione 1.2.1</small>
   <div id="menu"><button data-a="cont" ${a&&a.cas?'':'disabled'}>Continua</button><button data-a="camp">Nuova campagna</button><button data-a="lib">Caso libero</button><button data-a="load">Carica partita</button><button data-a="how">Come si gioca</button><button data-a="opt">Opzioni</button></div>`;
   on('#menu button',e=>({cont:()=>{G=a;resume();},camp:()=>{S.nw={mode:'campagna',a:'nives',d:1};go('nuovo');},lib:()=>{S.nw={mode:'libero',a:'nives',d:1};go('nuovo');},load:()=>saves(false),how:howTo,opt:options}[e.dataset.a])());}
 function resume(){if(!G||!G.cas)return;migrate();if(C().over)return endCase();S.sel=0;go(S.fresh?'brief':'mappa');}
@@ -1153,7 +1165,7 @@ const HOW={
  foto:{h:'Appostamento',sk:'segnali',t:4,p:'Tra la folla del porto c’è un contatto della rete. Hai la sua descrizione: trovalo col teleobiettivo e scatta tre foto, ma solo quando mostra il volto.',k:[['Mouse','inquadra'],['Click o Spazio','scatta'],['Rullino','sette pose, non sprecarle']]},
  infil:{h:'Infiltrazione',sk:'ombra',t:8,p:'Servono almeno tre prove (due con Brezza) tra le cinque segnate. Le barriere rosse sulle porte vanno a intermittenza: passa quando si spengono. Poi torna all’uscita. Al buio ti vedono poco, correndo ti sentono molto.',k:[['WASD, mouse','muovi e guarda'],['Maiusc','corri, ma fai rumore'],['Spazio o C','passo felpato'],['Click','dardo soporifero'],['E','interagisci, o stordisci da dietro'],['1 2 3 4','fumo, esca, impulso, bende']]}};
 const HOWT={foto:[['Trascina','inquadra'],['Scatta','fotografa chi è al centro'],['Rullino','sette pose, non sprecarle']],radio:[['Trascina','sposta la sintonia'],['Muta, tenuto','zittisce l’antenna quando passa la banda rossa']],
- pedina:[['Leva a sinistra','sterza'],['Gas e Freno','tieni premuto'],['Mano','freno a mano per le curve strette'],['Fari','accendi o spegni']],
+ pedina:[['Leva a sinistra','spingila dove vuoi andare: l’auto accelera e sterza da sola'],['Leva a metà','vai più piano'],['Gas e Freno','tutta velocità e frenata'],['Mano','freno a mano per le curve strette'],['Fari','accendi o spegni']],
  infil:[['Leva a sinistra','poco: passo felpato. A metà: cammini. A fondo: corri e fai rumore'],['Dardo','mira da solo alla guardia più vicina che vedi'],['Agisci','tieni premuto per prove e serrature, tocca per il resto'],['Fumo, Esca','finiscono davanti a te o verso la guardia mirata']]};
 async function preMission(k,h){const H=HOW[k],p=clamp(.42+.08*G.sk[H.sk]-(C().heat[C().loc]||0)*.15,.1,.9);
   const r=await modal(`<h2>${k==='infil'?C().hide[h].n:H.h}</h2><p>${H.p}</p><div class="keys">${(TOUCH?HOWT[k]:H.k).map(([a,b])=>`<b>${a}</b><span>${b}</span>`).join('')}</div>${k==='infil'?`<p style="margin-top:14px">Salute ${G.hp}. Dardi ${G.gear.dardi}, fumo ${G.gear.fumo}, esche ${G.gear.esca}, impulsi ${G.gear.emp}, bende ${G.gear.benda}.</p>`:''}`,[{t:'Ci vado io',c:'pri',v:1},{t:`Manda la squadra (${Math.round(p*100)}%)`,v:2},{t:'Annulla',v:0}]);if(!r)return;
@@ -1279,7 +1291,7 @@ function bindBtn(e){const k=e.dataset.k;const up=ev=>{ev.preventDefault();e.clas
 /* leva: nasce dove appoggi il pollice */
 function bindStick(z){const n=z.firstChild,R=56;let id=null,x0=0,y0=0;const at=ev=>toStage(ev.clientX,ev.clientY);
   const put=(x,y)=>{n.style.transform=`translate(${x}px,${y}px)`;};
-  z.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();Audio_.init();if(id!==null)return;id=ev.pointerId;try{z.setPointerCapture(id);}catch(x){}[x0,y0]=at(ev);z.style.setProperty('--x',(x0-z.offsetLeft)+'px');z.style.setProperty('--y',(y0-z.offsetTop)+'px');z.classList.add('d');put(0,0);});
+  z.addEventListener('pointerdown',ev=>{ev.preventDefault();ev.stopPropagation();Audio_.init();/* vale sempre l'ultimo dito: se il telefono perde un rilascio la leva non resta bloccata */id=ev.pointerId;Input.ax=Input.ay=Input.am=0;try{z.setPointerCapture(id);}catch(x){}[x0,y0]=at(ev);z.style.setProperty('--x',(x0-z.offsetLeft)+'px');z.style.setProperty('--y',(y0-z.offsetTop)+'px');z.classList.add('d');put(0,0);});
   z.addEventListener('pointermove',ev=>{if(ev.pointerId!==id)return;ev.preventDefault();const[x,y]=at(ev);let dx=x-x0,dy=y-y0;const l=Math.hypot(dx,dy);if(l>R){dx*=R/l;dy*=R/l;}put(dx,dy);const m=Math.min(1,l/R);Input.am=m;if(m<.16){Input.ax=Input.ay=0;}else{Input.ax=dx/R;Input.ay=dy/R;}});
   const up=ev=>{if(ev.pointerId!==id)return;id=null;Input.ax=Input.ay=Input.am=0;z.classList.remove('d');};z.addEventListener('pointerup',up);z.addEventListener('pointercancel',up);z.addEventListener('lostpointercapture',up);}
 /* scorte ed etichetta del tasto azione, aggiornate solo quando cambiano */
