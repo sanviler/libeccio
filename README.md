@@ -1,9 +1,13 @@
 # Libeccio
 
-Gioco originale di spionaggio nel Mediterraneo, per PC, telefono e tablet. Si gioca nel browser e si può aggiungere alla schermata Home.
+Pagina d'ingresso dei giochi della serie: https://sanviler.github.io/libeccio/
 
-Nella cartella `oiccebil/` c’è **Oiccebil Mystery**, indagine e orrore cosmico sullo stesso motore: https://sanviler.github.io/libeccio/oiccebil/
+| Gioco | Si gioca qui | Sorgenti |
+|---|---|---|
+| Covert Operations | https://sanviler.github.io/libeccio-covert-operations/ | https://github.com/sanviler/libeccio-covert-operations |
+| Oiccebil’s Mystery | https://sanviler.github.io/libeccio-oiccebils-mystery/ | https://github.com/sanviler/libeccio-oiccebils-mystery |
+| Arrrrr!! | https://sanviler.github.io/libeccio-arrrrr/ | https://github.com/sanviler/libeccio-arrrrr |
 
-Nella cartella `arrrrr/` c’è **Arrrrr!!**, pirati e congiure nei Caraibi del 1560, sempre sullo stesso motore: https://sanviler.github.io/libeccio/arrrrr/
+I vecchi indirizzi portano a quelli nuovi. Chi aveva messo un gioco nella schermata Home continua ad aprire la versione che aveva (`gioco.html`), con le sue partite: per la versione aggiornata si apre l'indirizzo nuovo e si aggiunge quello.
 
-Coste: Natural Earth (pubblico dominio). Font Bodoni Moda, Barlow e Pirata One, licenza SIL OFL (testi in `licenze/`).
+Font Bodoni Moda, Barlow e Pirata One, licenza SIL OFL (testi in `licenze/`). Coste: Natural Earth (pubblico dominio).
